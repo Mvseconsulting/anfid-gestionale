@@ -3,7 +3,7 @@
 /* I file si leggono qui nel browser. Una scheda già importata si riconosce da origine_id e non viene toccata. */
 const IMP={sorgenti:[],esito:null,lavora:false,rifiutati:[]};
 const SOTTO={A:"Agenti",E:"Sub agenti",B:"Broker",C:"Cauzioni",OAM:"OAM - Agenti",MC:"MC - Mediatori",FA:"Finanza agevolata",GEN:"Generici"};
-const NOMI_IMP={contatti:"Contatti",pratiche:"Pratiche",quote:"Quote",incassi:"Incassi",movimenti:"Movimenti bancari"};
+const NOMI_IMP={contatti:"Contatti",pratiche:"Pratiche",quote:"Quote",incassi:"Incassi",movimenti:"Movimenti bancari",lead:"Lead"};
 const testo=v=>{const s=String(v??"").trim();return s||null};
 const importo=v=>typeof v==="number"?r2(v):num(v);
 function giorno(v){if(v instanceof Date&&!isNaN(v)){v=new Date(v.getTime()+432e5);return v.toISOString().slice(0,10)}
@@ -11,6 +11,7 @@ function giorno(v){if(v instanceof Date&&!isNaN(v)){v=new Date(v.getTime()+432e5
  const g=a?a[3]+"-"+a[2].padStart(2,"0")+"-"+a[1].padStart(2,"0"):b?b[0]:null;if(!g)return null;
  const d=new Date(g+"T00:00:00Z");return!isNaN(d)&&d.toISOString().slice(0,10)===g?g:null}
 const TIPI_FILE=[
+ ["lead",["Impresa","Garanzia stimata","Email"]],
  ["pratiche",["CONTRAENTE","NUMPOLIZZA","ESITO"]],
  ["contatti",["Ragione sociale","Categoria","Email"]],
  ["incassi",["Atto","Cliente","Ns. provv."]],
@@ -27,12 +28,12 @@ async function leggiFile(f){await libreria();const X=window.XLSX,buf=await f.arr
   const righe=X.utils.sheet_to_json(w.Sheets[nomeF],{defval:"",raw:true});if(!righe.length)continue;
   const tipo=TIPI_FILE.find(([,h])=>h.every(k=>k in righe[0]))?.[0];
   if(tipo==="estratti"){const c=new Set(righe.map(r=>testo(r.Conto)).filter(Boolean));if(c.size===1)conto=[...c][0]}
-  else if(tipo)out.push({tipo,file:f.name,righe})}
+  else if(tipo)out.push({tipo,file:f.name,foglio:nomeF,righe})}
  for(const s of out)if(s.tipo==="movimenti")s.conto=conto;
  return out}
 /* Dalle sorgenti prepara ciò che manca in archivio, con conteggi e avvisi. Non scrive nulla. */
 function prepara(S){
- const dati={contatti:[],pratiche:[],quote:[],incassi:[],movimenti:[]},conta={},scarti=[],diff=[],rinumera=[];
+ const dati={contatti:[],pratiche:[],quote:[],incassi:[],movimenti:[],lead:[]},conta={},scarti=[],diff=[],rinumera=[];
  for(const s of S)conta[s.tipo]||={lette:0,nuove:0,presenti:0};
  const gia=c=>new Set(all(c).map(r=>r.origine_id).filter(Boolean));
  const giro=(tipo,fa,unisci)=>{const vecchie=gia(tipo),nuove=new Map(),viste=new Set();
@@ -57,6 +58,13 @@ function prepara(S){
   return{rec:o,chiave:"rubrica:"+[o.categoria,o.azienda,o.nome,o.cognome,o.email,o.telefono,o.cellulare].map(chiave).join("|")}},
   /* lo stesso fornitore letto anche dal file Fornitori, che in più ha le compagnie */
   (a,b)=>{if(b.altro?.compagnie&&!a.altro?.compagnie){a.altro={...a.altro,compagnie:b.altro.compagnie};a.note=[a.note,"Compagnie: "+b.altro.compagnie.join(", ")].filter(Boolean).join("\n")}});
+
+ giro("lead",(r,s)=>{const t=k=>testo(r[k]),azienda=t("Impresa"),email=t("Email")?.toLowerCase();if(!azienda)return{scarto:"riga senza impresa"};
+  /* regola di Pier: entrano solo i lead con un'email ordinaria, la PEC non conta */
+  if(!email)return{scarto:azienda+": senza email, non importato"};
+  const m=/^(.*?)\s*\(([A-Z]{2})\)$/.exec(t("Sede")||""),fonte=t("Fonte con link"),p=t("Priorità");
+  const {garanzia}=leggi(r,[["garanzia","Garanzia stimata"]],azienda),nota=[t("Referente")&&"Referente: "+t("Referente"),t("Esito contatto")&&"Esito contatto: "+t("Esito contatto")].filter(Boolean).join("\n");
+  return{rec:{azienda,citta:m?m[1]:t("Sede"),provincia:m?m[2]:null,segmento:t("Segmento")||(["Gare","Contributi","Trasporti"].includes(s.foglio)?s.foglio:"Gare"),priorita:["A","B","C"].includes(p)?p:null,giro:t("Giro")||/\d{4}-W\d\d/.exec(s.file)?.[0]||null,oggetto:t("Oggetto/Attività"),ente:t("Ente o fonte"),data_evento:giorno(r["Data evento"]),garanzia,regime:t("Regime"),cig:t("CIG"),gancio:t("Gancio"),email,telefono:t("Telefono"),pec:t("PEC"),sito:t("Sito"),piva:t("P.IVA"),fonte_link:/^https?:\/\//i.test(fonte||"")?fonte:null,stato:t("Esito contatto")?"Contattato":"Da contattare",note:nota||null},chiave:"lead:"+[azienda,t("Oggetto/Attività"),t("Ente o fonte")].map(chiave).join("|")}});
 
  const indice=new Map();
  for(const c of[...all("contatti"),...dati.contatti])for(const k of new Set([c.azienda,(c.nome||"")+(c.cognome||""),(c.cognome||"")+(c.nome||"")].map(chiave)))if(k){if(!indice.has(k))indice.set(k,new Set());indice.get(k).add(c.id)}
@@ -108,7 +116,8 @@ function importa(){
   el("p",null,"Scarica i file dalle vecchie app, senza filtri attivi, e sceglili qui tutti insieme:"),
   el("ul",null,el("li",null,el("b",null,"Rubrica: "),"Contatti, “Scarica tutto”. Per le compagnie dei fornitori anche Fornitori, “Scarica Excel”."),
    el("li",null,el("b",null,"Registro: "),"“Esporta CSV” da ognuna delle tre schede: Pratiche in corso, Pratiche concluse e Pratiche negative."),
-   el("li",null,el("b",null,"Contabilità: "),"“Esporta Excel / CSV” dalle schede Gestione incassi e Movimenti bancari.")),
+   el("li",null,el("b",null,"Contabilità: "),"“Esporta Excel / CSV” dalle schede Gestione incassi e Movimenti bancari."),
+   el("li",null,el("b",null,"Lead: "),"il file Excel dei lead. Entrano solo quelli con un’email. Puoi importarli anche prima del passaggio.")),
   el("div",{class:"msg warn"},el("b",null,"Importa quando sei pronto a passare a questa app. "),"Le schede già importate non vengono aggiornate: le modifiche fatte dopo nelle vecchie app non arrivano qui."),
   scrive?null:el("div",{class:"msg warn"},"Per importare serve internet."),
   el("p",null,scegli),

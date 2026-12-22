@@ -13,7 +13,8 @@ const SC={
  quote:{uno:"Quote",campi:[["provv","Provvigione €","n"],["consul","Consulenza €","n"],["agente","Agente €","n"]]},
  incassi:{uno:"Incasso",campi:[["data","Data","d"],["soc","Società","l"],["atto","Atto","t"],["cliente","Cliente","t",6],["segnalatore","Segnalatore","l"],["premio_netto","Premio netto €","n"],["diritti","Diritti €","n"],["perc","% provvigione","n"],["data_incasso","Data incasso","d"],["fatt","Fattura","t"],["note","Note","a",6]]},
  movimenti:{uno:"Movimento",campi:[["data","Data operazione","d"],["valuta","Data valuta","d"],["conto","Conto","l"],["causale","Causale","l",3],["descrizione","Descrizione","t",6],["entrate","Entrate €","n",3],["uscite","Uscite €","n",3],["collegato","Collegato a","t",6],["note","Note","a",6]]},
- codici:{uno:"Codice",campi:[["cat","Elenco","s",3],["sigla","Sigla o nome","t",3],["descr","Descrizione","t",6],["gruppo","Settore (solo per i tipi di garanzia)","s",6]]}
+ codici:{uno:"Codice",campi:[["cat","Elenco","s",3],["sigla","Sigla o nome","t",3],["descr","Descrizione","t",6],["gruppo","Settore (solo per i tipi di garanzia)","s",6]]},
+ lead:{uno:"Lead",campi:[["azienda","Impresa","t",6],["stato","Stato","s"],["segmento","Segmento","s"],["priorita","Priorità","s"],["email","Email","e",3],["telefono","Telefono","t",3],["citta","Città","t",3],["provincia","Provincia","t",3],["garanzia","Garanzia stimata €","n"],["data_evento","Data evento","d"],["giro","Giro di ricerca","t"],["oggetto","Oggetto","a",6],["ente","Ente o regione","t",6],["gancio","Perché contattarli","a",6],["pec","PEC (non per invii commerciali)","e",3],["piva","P. IVA","t",3],["sito","Sito","t",3],["fonte_link","Fonte","t",3],["cig","CIG","t",3],["regime","Regime","t",3],["note","Note","a",6]]}
 };
 const RISERV=["quote","incassi","movimenti"];
 const CAT_COD={tipo:"Tipi di garanzia",segnalatore:"Segnalatori",intermediario:"Intermediari",compagnia:"Compagnie",categoria:"Categorie rubrica"};
@@ -38,7 +39,7 @@ const nuovoId=()=>crypto.randomUUID();
 const somma=(L,f)=>r2(L.reduce((t,r)=>t+(f(r)||0),0));
 /* ---------- stato ---------- */
 let db=null,io=null,owner=false,scrive=false,pronto=false,errore="",copiaDel="";
-const D={contatti:new Map(),pratiche:new Map(),quote:new Map(),incassi:new Map(),movimenti:new Map(),codici:new Map()};
+const D={contatti:new Map(),pratiche:new Map(),quote:new Map(),incassi:new Map(),movimenti:new Map(),codici:new Map(),lead:new Map()};
 let vista="rubrica",mostra=100,ord={k:"",d:1},F={q:""},ed=null,nomi={};
 const all=c=>[...D[c].values()];
 const valori=(k,cat)=>[...new Set([...all("pratiche").map(r=>r[k]),...all("codici").filter(c=>c.cat===cat).map(c=>c.sigla)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"it"));
@@ -48,7 +49,7 @@ const defin=r=>r.intermediario_def||interm(r)[0]||"";
 const quota=r=>{const q=D.quote.get(r.id)||{},anfid=r2((q.provv||0)+(q.consul||0)),m=r2((anfid-(q.agente||0))/2);return{...q,anfid,pl:m,md:m}};
 const cassa=r=>{const p=r2((r.premio_netto||0)*(r.perc||0)/100);return{provv:p,versare:r2((r.premio_netto||0)+(r.diritti||0)-p)}};
 /* ---------- navigazione ---------- */
-const MENU=[["rubrica","Rubrica"],["pratiche","Pratiche"],["contabilita","Contabilità"],["statistiche","Statistiche"],["codici","Codici"]];
+const MENU=[["rubrica","Rubrica"],["lead","Lead"],["pratiche","Pratiche"],["contabilita","Contabilità"],["statistiche","Statistiche"],["codici","Codici"]];
 const SUB=[["quote","Quote"],["incassi","Incassi"],["fornitori","Fornitori"],["movimenti","Movimenti bancari"]];
 const isCont=v=>SUB.some(s=>s[0]===v);
 const SUBP=[["nuova","Nuova pratica"],["corso","Pratiche in corso"],["concluse","Pratiche concluse"],["negative","Pratiche negative"]],isPrat=v=>SUBP.some(s=>s[0]===v);
@@ -120,13 +121,13 @@ function avvisi(){const A=[];if(errore)A.push(el("div",{class:"msg bad"},errore)
  const u=ls.get("copia"),n=D.contatti.size+D.pratiche.size;if(pronto&&scrive&&n){const g=u?Math.floor((Date.now()-Date.parse(u))/864e5):null;if(g==null||g>=GIORNI_COPIA)A.push(el("div",{class:"msg warn"},g==null?"Su questo PC non hai ancora scaricato una copia Excel di sicurezza.":"La copia Excel di questo PC ha "+g+" giorni: scaricane una nuova."))}
  $("avvisi").replaceChildren(...A);$("stato").textContent=pronto?(scrive?"Collegata":"Senza collegamento"):"";$("xls").hidden=$("esci").hidden=!pronto;$("imp").hidden=!(pronto&&scrive&&owner);$("nav").hidden=!pronto}
 /* ---------- scheda ---------- */
-const opz=(c,k)=>k==="esito"?Object.entries(ESITI).map(([a,b])=>[a,a+" · "+b[0]]):k==="tipo"?Object.entries(tipi()).sort((a,b)=>a[1].localeCompare(b[1],"it")).map(([a,b])=>[a,b+" ("+a+")"]):k==="cat"?Object.entries(CAT_COD):k==="gruppo"?Object.entries(GRUPPI).map(([g,v])=>[g,v[0]]):categorie().map(x=>[x,x]);
+const opz=(c,k)=>k==="esito"?Object.entries(ESITI).map(([a,b])=>[a,a+" · "+b[0]]):k==="tipo"?Object.entries(tipi()).sort((a,b)=>a[1].localeCompare(b[1],"it")).map(([a,b])=>[a,b+" ("+a+")"]):k==="cat"?Object.entries(CAT_COD):k==="stato"?Object.keys(STATI_LEAD).map(x=>[x,x]):k==="segmento"?Object.keys(SEGMENTI).map(x=>[x,x]):k==="priorita"?["A","B","C"].map(x=>[x,x]):k==="gruppo"?Object.entries(GRUPPI).map(([g,v])=>[g,v[0]]):categorie().map(x=>[x,x]);
 const sugg=(c,k)=>k==="contraente"?all("contatti").map(nome):k==="segnalatore"?valori("segnalatore","segnalatore"):k==="intermediario_def"?[...new Set([...all("pratiche").flatMap(interm),...valori("intermediario_def","intermediario")])].sort():k==="compagnia"||k==="compagnia_emittente"||k==="soc"?valori("compagnia","compagnia"):[...new Set(all(c).map(r=>r[k]).filter(Boolean))].sort();
 const aTesto=(v,t)=>v==null?"":t==="n"?eur(v):t==="j"?JSON.stringify(v):Array.isArray(v)?v.join(", "):String(v);
 function apri(c,id,pre,boz){const r=id?D[c].get(id):null;if(id&&!r&&c!=="quote")return;if(RISERV.includes(c)&&!owner)return;if(c==="pratiche"&&!id){riempi(pre);return}
  if(INL?.form.isConnected)INL.form.remove();
  ed={c,id:id||null,base:boz?.base||{...(r||{})},nuovo:!r&&c!=="quote",ok:false};
- const val={...(ed.nuovo?{data:c==="codici"||c==="contatti"?null:oggi(),esito:c==="pratiche"?"VAL":null,cat:c==="codici"?"segnalatore":null}:{}),...ed.base,...pre};
+ const val={...(ed.nuovo?{data:c==="codici"||c==="contatti"||c==="lead"?null:oggi(),esito:c==="pratiche"?"VAL":null,cat:c==="codici"?"segnalatore":null,stato:c==="lead"?"Da contattare":null}:{}),...ed.base,...pre};
  if(r&&id){ls.set("v-"+id,r.updated_at||"")}
  const P=c==="quote"?D.pratiche.get(id):null;
  $("dt").textContent=P?"Quote · N° "+(P.n??"")+" "+(P.contraente||""):ed.nuovo?SC[c].uno+": nuova scheda":c==="contatti"?nome(r):c==="pratiche"?"N° "+(r.n??"")+" · "+(r.contraente||""):SC[c].uno;
@@ -150,6 +151,7 @@ function calcola(){const x=$("extra");if(!ed||!x)return;const g=k=>$("c-"+k)?num
   if(!t)N.push("Scrivi il contraente per collegarlo.");else if(c)N.push(el("p",null,"Collegato a ",el("b",null,nome(c)),c.email?" · "+c.email:"",c.telefono?" · "+c.telefono:""));else if(L.length>1)N.push(el("p",null,"In Rubrica ci sono "+L.length+" schede con questo nome: la pratica resta senza collegamento."));else N.push(el("p",null,"Questo nome non è in Rubrica."),scrive?el("label",{class:"x"},"Aggiungi alla Rubrica quando salvo",el("input",{type:"checkbox",id:"c-crea",checked:$("c-crea")?.checked||null})):null);
   const u=$("c-cartella").value.trim();if(/^https:\/\//i.test(u))N.push(el("p",null,el("a",{href:u,target:"_blank",rel:"noopener",style:"color:var(--acc)"},"Apri cartella documenti")));
   if(owner&&!ed.nuovo&&ed.base.esito==="OK")N.push(el("button",{class:"b",type:"button",onclick:()=>{const i=ed.id;if(chiudi())apri("quote",i)}},"Apri le quote"));x.replaceChildren(...N.filter(Boolean))}
+ else if(ed.c==="lead"&&!ed.nuovo&&!x.childNodes.length)extraLead(x);
  else if(ed.c==="contatti"&&!ed.nuovo&&!x.childNodes.length){const me=ed.base,k=chiave(nome(me)),L=all("pratiche").filter(r=>r.contatto_id===ed.id||!r.contatto_id&&k&&chiave(r.contraente)===k).sort((a,b)=>(b.data||"").localeCompare(a.data||""));
   x.replaceChildren(el("h3",null,"Pratiche ("+L.length+")"),L.length?el("div",{class:"scroll"},el("table",null,el("tbody",null,L.map(r=>el("tr",{"data-id":r.id,tabindex:"0",onclick:()=>{if(chiudi())apri("pratiche",r.id)},onkeydown:e=>{if(e.key==="Enter"&&chiudi())apri("pratiche",r.id)}},el("td",{class:"num"},"N° "+(r.n??"")),el("td",null,fd(r.data)),el("td",null,r.tipo||""),el("td",{class:"num"},eur(r.premio)),el("td",null,pill(r.esito))))))):"Nessuna pratica con questo contatto.",
    scrive?el("p",null,el("button",{class:"b",type:"button",onclick:()=>{const n=nome(me),i=ed.id;if(chiudi())apri("pratiche",null,{contraente:n.toUpperCase(),contatto_id:i})}},"Nuova pratica per questo contatto")):null)}}
@@ -160,7 +162,7 @@ function valida(){const o={},E=[];for(const[k,l,t]of SC[ed.c].campi){const i=$("
   if(v&&t==="e"){v=v.toLowerCase();if(!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(v))E.push(l+": indirizzo non valido")}
   if(v&&["contraente","segnalatore","compagnia","compagnia_emittente","intermediario_def"].includes(k))v=v.toUpperCase();if(v&&k==="cartella"&&!/^https:\/\//i.test(v))E.push("La cartella deve iniziare con https://");
   if(Array.isArray(v)&&!v.length)v=null;o[k]=v}
- const c=ed.c;if(c==="contatti"&&!o.azienda&&!o.nome&&!o.cognome&&!o.email)E.push("Scrivi almeno società, nome o email");if(c==="contatti"&&!o.categoria)E.push("Scegli la categoria");if(c==="pratiche"&&!o.contraente)E.push("Scrivi il contraente");if(c==="pratiche"&&ed.nuovo&&!o.segnalatore)E.push("Scegli la provenienza: Web oppure Segnalatore");if(c==="pratiche"&&owner&&["provv","consul"].some(k=>$("q-"+k)&&Number.isNaN(num($("q-"+k).value))))E.push("Provvigione o consulenza: numero non valido");if(["pratiche","incassi","movimenti"].includes(c)&&!o.data)E.push("Scegli la data");if(c==="incassi"&&!o.cliente)E.push("Scrivi il cliente");if(c==="movimenti"&&!o.entrate&&!o.uscite)E.push("Scrivi un’entrata o un’uscita");if(c==="codici"&&(!o.cat||!o.sigla))E.push("Scegli l’elenco e scrivi la sigla");
+ const c=ed.c;if(c==="lead"){if(!o.azienda)E.push("Scrivi l’impresa");if(!o.segmento)E.push("Scegli il segmento");o.stato||="Da contattare"}if(c==="contatti"&&!o.azienda&&!o.nome&&!o.cognome&&!o.email)E.push("Scrivi almeno società, nome o email");if(c==="contatti"&&!o.categoria)E.push("Scegli la categoria");if(c==="pratiche"&&!o.contraente)E.push("Scrivi il contraente");if(c==="pratiche"&&ed.nuovo&&!o.segnalatore)E.push("Scegli la provenienza: Web oppure Segnalatore");if(c==="pratiche"&&owner&&["provv","consul"].some(k=>$("q-"+k)&&Number.isNaN(num($("q-"+k).value))))E.push("Provvigione o consulenza: numero non valido");if(["pratiche","incassi","movimenti"].includes(c)&&!o.data)E.push("Scegli la data");if(c==="incassi"&&!o.cliente)E.push("Scrivi il cliente");if(c==="movimenti"&&!o.entrate&&!o.uscite)E.push("Scrivi un’entrata o un’uscita");if(c==="codici"&&(!o.cat||!o.sigla))E.push("Scegli l’elenco e scrivi la sigla");
  return[o,E]}
 const box=(cl,...k)=>{$("conf").replaceChildren(el("div",{class:"msg "+cl},...k));$("fb").scrollTop=0};
 /* Ogni scheda ha una versione: l'archivio accetta la modifica solo se è quella letta. */
@@ -202,7 +204,7 @@ const XURL="vendor/xlsx.full.min.js";
 const libreria=()=>window.XLSX?Promise.resolve():new Promise((s,n)=>{const e=el("script",{src:XURL});e.onload=s;e.onerror=n;document.head.append(e)});
 function fogli(){const F=(c,L,ex=[])=>L.map(r=>{const o={};for(const[k,l,f]of ex)if(f==="prima")o[l]=r[k]??"";for(const[k,l,t]of SC[c].campi)if(t!=="j")o[l]=t==="d"?fd(r[k]):t==="c"?(r[k]?"Sì":""):t==="n"?(r[k]??""):aTesto(r[k]);for(const[k,l,f]of ex)if(typeof f==="function")o[l]=f(r);return o});
  const P=all("pratiche").sort((a,b)=>(a.data||"").localeCompare(b.data||"")||(a.n||0)-(b.n||0)),perData=c=>all(c).sort((a,b)=>(a.data||"").localeCompare(b.data||""));
- const o={Rubrica:F("contatti",all("contatti").sort((a,b)=>nome(a).localeCompare(nome(b),"it"))),Pratiche:F("pratiche",P,[["n","N°","prima"]])};
+ const o={Rubrica:F("contatti",all("contatti").sort((a,b)=>nome(a).localeCompare(nome(b),"it"))),Pratiche:F("pratiche",P,[["n","N°","prima"]]),Lead:F("lead",all("lead").sort(ordineLead))};
  if(owner){o.Quote=P.filter(r=>r.esito==="OK").map(r=>{const q=quota(r);return{"N°":r.n??"",Data:fd(r.data),Contraente:r.contraente||"","Premio netto €":r.premio_netto??"","Provvigione €":q.provv??"","Consulenza €":q.consul??"","Totale ANFID €":q.anfid,"Agente €":q.agente??"","Quota PL €":q.pl,"Quota MD €":q.md}});
   o.Incassi=F("incassi",perData("incassi"),[["x","Nostra provvigione €",r=>cassa(r).provv],["y","Da versare €",r=>cassa(r).versare]]);o.Movimenti=F("movimenti",perData("movimenti"))}
  return o}
@@ -219,7 +221,7 @@ const svuota=()=>{clearTimeout(ct);PAG=INL=null;ultima="";for(const c in D)D[c].
 /* ---------- collegamento ---------- */
 const tocchi=new Set();
 const metti=(c,r)=>{tocchi.add(c+r.id);D[c].set(r.id,r);conserva()};
-const tabelle=()=>["contatti","pratiche","codici",...(owner?RISERV:[])];
+const tabelle=()=>["contatti","pratiche","codici","lead",...(owner?RISERV:[])];
 let rt;const ridisegna=()=>{clearTimeout(rt);rt=setTimeout(()=>{if(!ed)disegna();else{avvisi();const r=D[ed.c].get(ed.id);if(r&&!ed.avv&&r.versione!==ed.base.versione&&r.updated_by!==io){ed.avv=true;toast("L’altra persona ha appena modificato questa scheda")}}},60)};
 async function leggi(c,da){const m=new Map();let ultimo=null;for(;;){let q=db.from(c).select("*").order("id").limit(1000);if(da)q=q.gte("updated_at",da);if(ultimo)q=q.gt("id",ultimo);const{data,error}=await q;if(error)throw error;for(const r of data)m.set(r.id,r);if(data.length<1000)return m;ultimo=data.at(-1).id}}
 let canale=null,leggendo=null,intera=0;
