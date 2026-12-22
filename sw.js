@@ -1,6 +1,6 @@
 // Tiene sul PC le pagine dell'app, così si apre anche senza internet. I dati non passano di qui.
-const NOME = "anfid-1";
-const FILE = ["./", "index.html", "stile.css", "app.js", "config.js", "manifest.webmanifest", "icona.svg", "icona-192.png", "icona-512.png",
+const NOME = "anfid-2";
+const FILE = ["./", "index.html", "stile.css", "app.js", "importa.js", "config.js", "manifest.webmanifest", "icona.svg", "icona-192.png", "icona-512.png",
   "vendor/supabase.js", "vendor/xlsx.full.min.js",
   ...[400, 500, 600].map(p => `vendor/ibm-plex-sans-latin-${p}-normal.woff2`),
   ...[600, 700].map(p => `vendor/ibm-plex-sans-condensed-latin-${p}-normal.woff2`)];

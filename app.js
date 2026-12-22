@@ -50,7 +50,7 @@ const MENU=[["rubrica","Rubrica"],["pratiche","Pratiche"],["contabilita","Contab
 const SUB=[["quote","Quote"],["incassi","Incassi"],["fornitori","Fornitori"],["movimenti","Movimenti bancari"]];
 const isCont=v=>SUB.some(s=>s[0]===v);
 function vai(v){location.hash===("#"+v)?rotta():location.hash=v}
-function rotta(){let v=location.hash.slice(1);if(v==="contabilita")v=owner?"quote":"fornitori";if(![...MENU,...SUB].some(m=>m[0]===v))v="rubrica";if(!owner&&RISERV.includes(v)&&pronto)v="fornitori";if(v!==vista){vista=v;mostra=100;ord={k:"",d:1};F={q:""}}disegna(true)}
+function rotta(){let v=location.hash.slice(1);if(v==="contabilita")v=owner?"quote":"fornitori";if(v!=="importa"&&![...MENU,...SUB].some(m=>m[0]===v)||v==="importa"&&pronto&&!owner)v="rubrica";if(!owner&&RISERV.includes(v)&&pronto)v="fornitori";if(v!==vista){vista=v;mostra=100;ord={k:"",d:1};F={q:""}}disegna(true)}
 addEventListener("hashchange",rotta);
 function menu(){
  $("nav").replaceChildren(...MENU.map(([k,l])=>el("button",{type:"button",id:"n-"+k,"aria-current":(k===vista||k==="contabilita"&&isCont(vista))?"page":null,onclick:()=>vai(k)},l)));
@@ -96,7 +96,7 @@ const V={
 function categorie(){return[...new Set([...CATEG,...all("contatti").map(c=>c.categoria),...all("codici").filter(c=>c.cat==="categoria").map(c=>c.sigla)].filter(Boolean))]}
 function righe(){const v=V[vista],L=v.righe(),c=v.col.find(x=>x[0]===ord.k),g=c?c[3]:v.base,d=c?ord.d:(v.giu?-1:1);
  return L.sort((a,b)=>{const x=g(a),y=g(b);if(x==null||x==="")return y==null||y===""?0:1;if(y==null||y==="")return-1;return(typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),"it",{numeric:true}))*d})}
-function disegna(tutto){menu();avvisi();if(vista==="statistiche"){stat();return}
+function disegna(tutto){menu();avvisi();if(vista==="importa"){if(pronto)importa();return}if(vista==="statistiche"){stat();return}
  const v=V[vista],a=document.activeElement;if(tutto||!$("corpo")||$("corpo").dataset.v!==vista){$("view").replaceChildren(el("div",{class:"f",id:"filtri"},v.filtri()),el("div",{id:"corpo","data-v":vista}))}
  else if(!(a&&$("filtri").contains(a)&&a.tagName==="SELECT")){const foc=a&&a.id==="f-q",p=foc?a.selectionStart:0;$("filtri").replaceChildren(...v.filtri().filter(Boolean));if(foc){$("f-q").focus();$("f-q").setSelectionRange(p,p)}}
  corpo()}
@@ -118,7 +118,7 @@ function stat(){const anni=[...new Set(all("pratiche").map(r=>(r.data||"").slice
 function avvisi(){const A=[];if(errore)A.push(el("div",{class:"msg bad"},errore));
  if(pronto&&!scrive)A.push(el("div",{class:"msg warn"},el("b",null,"Senza collegamento: sola consultazione. "),"Vedi i dati salvati su questo PC il "+quando(copiaDel)+". Le modifiche tornano possibili quando torna internet."));
  const u=ls.get("copia"),n=D.contatti.size+D.pratiche.size;if(pronto&&scrive&&n){const g=u?Math.floor((Date.now()-Date.parse(u))/864e5):null;if(g==null||g>=GIORNI_COPIA)A.push(el("div",{class:"msg warn"},g==null?"Su questo PC non hai ancora scaricato una copia Excel di sicurezza.":"La copia Excel di questo PC ha "+g+" giorni: scaricane una nuova."))}
- $("avvisi").replaceChildren(...A);$("stato").textContent=pronto?(scrive?"Collegata":"Senza collegamento"):"";$("xls").hidden=$("esci").hidden=!pronto;$("nav").hidden=!pronto}
+ $("avvisi").replaceChildren(...A);$("stato").textContent=pronto?(scrive?"Collegata":"Senza collegamento"):"";$("xls").hidden=$("esci").hidden=!pronto;$("imp").hidden=!(pronto&&scrive&&owner);$("nav").hidden=!pronto}
 /* ---------- scheda ---------- */
 const opz=(c,k)=>k==="esito"?Object.entries(ESITI).map(([a,b])=>[a,a+" · "+b[0]]):k==="tipo"?Object.entries(tipi()).sort((a,b)=>a[1].localeCompare(b[1],"it")).map(([a,b])=>[a,b+" ("+a+")"]):k==="cat"?Object.entries(CAT_COD):categorie().map(x=>[x,x]);
 const sugg=(c,k)=>k==="contraente"?all("contatti").map(nome):k==="segnalatore"?valori("segnalatore","segnalatore"):k==="intermediario_def"?[...new Set([...all("pratiche").flatMap(interm),...valori("intermediario_def","intermediario")])].sort():k==="compagnia"||k==="compagnia_emittente"||k==="soc"?valori("compagnia","compagnia"):[...new Set(all(c).map(r=>r[k]).filter(Boolean))].sort();
