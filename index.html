@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ANFID gestionale</title>
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icona.svg"><link rel="stylesheet" href="stile.css">
+</head><body>
+<header><div class="w"><div class="top"><h1>ANFID gestionale</h1><span id="stato" role="status"></span><span class="sp"></span><button class="b" id="xls" hidden>Scarica copia Excel</button><button class="b" id="esci" hidden>Esci</button></div>
+<nav id="nav" aria-label="Sezioni"></nav></div></header>
+<main class="w"><div id="avvisi"></div><nav class="sub" id="sub" aria-label="Contabilità" hidden></nav><div id="view"></div></main>
+<div id="scrim" hidden></div>
+<aside id="dr" role="dialog" aria-modal="true" aria-labelledby="dt" hidden><div class="h"><h2 id="dt"></h2><button class="b" id="dx" type="button">Chiudi</button></div><div id="fb"></div><div class="foot"><button class="b p" id="ds" type="submit" form="form">Salva</button><span id="dm" style="flex:1;color:var(--mute);font-size:14px"></span><button class="b d" id="dd" type="button">Elimina</button></div></aside>
+<div id="toast" role="status" hidden></div>
+<script src="vendor/supabase.js"></script><script src="config.js"></script><script src="app.js"></script>
+</body></html>
