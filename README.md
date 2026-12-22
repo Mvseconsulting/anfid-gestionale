@@ -5,7 +5,7 @@ Rubrica, pratiche e contabilità in una sola app per 2 PC. Pagina su GitHub Page
 **In questo repository pubblico non vanno mai messi dati reali, file Excel o la chiave segreta di Supabase.**
 
 ## Attivazione
-1. In un progetto Supabase nuovo, eseguire in SQL Editor `supabase/schema.sql` e poi `supabase/02-importa.sql`.
+1. In un progetto Supabase nuovo, eseguire in SQL Editor `supabase/schema.sql` e poi, in ordine, i file `02`, `03` e `04`.
 2. In Authentication, disattivare la registrazione libera e creare i 2 utenti con email e password.
 3. In SQL Editor, abilitare i 2 utenti (`true` solo per chi può vedere quote, incassi e movimenti):
    `insert into membri select id, 'Nome', true from auth.users where email = '...';`
